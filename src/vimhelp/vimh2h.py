@@ -339,7 +339,14 @@ class VimH2H:
                     )
                     tab_fixer.incr_concealed_chars(2)
                 elif command is not None:
-                    out.append(self.maplink(command, filename, "e"))
+                    # Vim uses backticks for command references. Neovim uses
+                    # them for general inline code and marks links with bars.
+                    if self._project == VimProject:
+                        out.append(self.maplink(command, filename, "e"))
+                    else:
+                        out.extend(
+                            ('<span class="e">', _html_escape(command), "</span>")
+                        )
                     tab_fixer.incr_concealed_chars(2)
                 elif opt is not None:
                     out.append(self.maplink(opt, filename, "o"))
