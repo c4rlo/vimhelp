@@ -317,8 +317,10 @@ a.d:active, a.d:hover { text-decoration: underline var(--fg1); }
 /* keystroke; special (used for various) */
 .k, .s { color: var(--orange); }
 
-/* example */
+/* example; `command` (a link when the command has a help tag) */
 .e { color: var(--gray); font-style: italic; }
+a.e:link, a.e:visited { text-decoration: underline var(--bg4); }
+a.e:active, a.e:hover { text-decoration: underline var(--gray); }
 
 /* note */
 .n { color: var(--fg0); font-style: italic; font-weight: bold; }

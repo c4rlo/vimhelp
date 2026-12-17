@@ -141,8 +141,8 @@ class Link:
         return f"{doc}#{self._tag_quoted}"
 
     @functools.cache  # noqa: B019
-    def html(self, is_pipe, is_same_doc):
-        cssclass = "l" if is_pipe else self._cssclass
+    def html(self, forced_class, is_same_doc):
+        cssclass = forced_class or self._cssclass
         return (
             f'<a href="{self.href(is_same_doc)}" class="{cssclass}">'
             f"{self._tag_escaped}</a>"
@@ -213,9 +213,11 @@ class VimH2H:
     def maplink(self, tag, curr_filename, css_class=None):
         links = self._urls.get(tag)
         if links is not None:
-            is_pipe = css_class == "l"
+            # |pipe| links and `command` links keep their own look; everything
+            # else is styled by what kind of tag it points to.
+            forced_class = css_class if css_class in ("l", "e") else None
             is_same_doc = links.filename == curr_filename
-            return links.html(is_pipe, is_same_doc)
+            return links.html(forced_class, is_same_doc)
         elif css_class is not None:
             return f'<span class="{css_class}">{_html_escape(tag)}</span>'
         else:
@@ -337,7 +339,7 @@ class VimH2H:
                     )
                     tab_fixer.incr_concealed_chars(2)
                 elif command is not None:
-                    out.extend(('<span class="e">', _html_escape(command), "</span>"))
+                    out.append(self.maplink(command, filename, "e"))
                     tab_fixer.incr_concealed_chars(2)
                 elif opt is not None:
                     out.append(self.maplink(opt, filename, "o"))
