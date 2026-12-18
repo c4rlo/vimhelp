@@ -46,6 +46,13 @@ const tagTS = new TomSelect("#vh-select-tag", {
     },
     onChange: (value) => {
         if (value) {
+            // If we have a same-page anchor link, we need to manually clear
+            // the state or the old stale search term will still be shown.
+            // Safari also doesn't defocus it automatically so we need to do it
+            // manually.
+            tagTS.clear(true);
+            tagTS.blur();
+
             window.location = value;
         }
     }
