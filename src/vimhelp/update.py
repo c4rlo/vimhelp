@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import urllib.parse
 from http import HTTPStatus
 
 import flask
@@ -110,6 +111,19 @@ GITHUB_GRAPHQL_QUERIES = {
 }
 
 
+def _get_update_project(request_data, *, allow_all=False):
+    params = urllib.parse.parse_qs(
+        request_data.decode(errors="replace"), keep_blank_values=True
+    )
+    projects = params.get("project", [flask.g.project])
+    allowed = (*vimh2h.PROJECTS, "all") if allow_all else tuple(vimh2h.PROJECTS)
+    if len(projects) != 1 or projects[0] not in allowed:
+        raise werkzeug.exceptions.BadRequest(
+            f"Specify one project from {', '.join(allowed)}."
+        )
+    return projects[0]
+
+
 class UpdateHandler(flask.views.MethodView):
     def post(self):
         # We get an HTTP POST request if the request came programmatically via Cloud
@@ -136,12 +150,7 @@ class UpdateHandler(flask.views.MethodView):
 
         is_force = b"force" in request_data
 
-        if b"project=vim" in request_data:
-            self._project = "vim"
-        elif b"project=neovim" in request_data:
-            self._project = "neovim"
-        else:
-            self._project = flask.g.project
+        self._project = _get_update_project(request_data)
 
         logging.info(
             "Starting %supdate for %s", "forced " if is_force else "", self._project
@@ -748,26 +757,28 @@ def handle_enqueue_update():
     ):
         raise werkzeug.exceptions.Forbidden()
 
-    logging.info("Enqueueing update")
+    project = _get_update_project(req.query_string, allow_all=True)
+    projects = tuple(vimh2h.PROJECTS) if project == "all" else (project,)
+    force = b"&force" if b"force" in req.query_string else b""
 
     client = google.cloud.tasks.CloudTasksClient()
     queue_name = client.queue_path(
         os.environ["GOOGLE_CLOUD_PROJECT"], "us-central1", "update2"
     )
-    body = req.query_string
-    if b"project=" not in body:
-        body += b"&project=" + flask.g.project.encode()
-    task = {
-        "app_engine_http_request": {
-            "http_method": "POST",
-            "relative_uri": "/update",
-            "body": body,
+    for target in projects:
+        logging.info("Enqueueing update for %s", target)
+        task = {
+            "app_engine_http_request": {
+                "http_method": "POST",
+                "relative_uri": "/update",
+                "body": f"project={target}".encode() + force,
+            }
         }
-    }
-    response = client.create_task(parent=queue_name, task=task)  # ty:ignore[invalid-argument-type]
-    logging.info("Task %s enqueued, ETA %s", response.name, response.schedule_time)
+        response = client.create_task(parent=queue_name, task=task)  # ty:ignore[invalid-argument-type]
+        logging.info("Task %s enqueued, ETA %s", response.name, response.schedule_time)
 
     if is_cron:
         return flask.Response()
-    else:
-        return "Successfully enqueued update task."
+    if project == "all":
+        return f"Successfully enqueued update tasks for {', '.join(projects)}."
+    return "Successfully enqueued update task."
