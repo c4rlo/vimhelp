@@ -38,7 +38,7 @@ const tagTS = new TomSelect("#vh-select-tag", {
     load: async (query, callback) => {
         let url = "/api/tagsearch?q=" + encodeURIComponent(query);
         if (document.location.protocol === "file:") {
-            url = "http://127.0.0.1:5000" + url;
+            url = "http://127.0.0.1:8000" + url;
         }
         const resp = await fetch(url);
         const respJson = await resp.json();
