@@ -9,7 +9,7 @@ dependencies = [
     "google-cloud-ndb",
     "google-cloud-secret-manager",
     "google-cloud-tasks",
-    "gunicorn",
+    "gunicorn[gevent]",
 ]
 
 [build-system]
